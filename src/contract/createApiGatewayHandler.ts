@@ -17,10 +17,13 @@ import { internalServiceErrorMiddleware } from '../logic/middlewares/internalSer
 import { ioLoggingMiddleware } from '../logic/middlewares/ioLoggingMiddleware';
 import { joiEventValidationMiddleware } from '../logic/middlewares/joiEventValidationMiddleware';
 
+type QueryStringParameters = Record<string, string> | null;
+
 export type ApiGatewayHandlerLogic<
   I,
   O,
   IH extends Record<string, string>,
+  IQ extends QueryStringParameters = QueryStringParameters,
 > = HandlerLogic<
   {
     httpMethod: any;
@@ -29,7 +32,7 @@ export type ApiGatewayHandlerLogic<
     path: string;
     isBase64Encoded: boolean;
     pathParameters: { [name: string]: string } | null;
-    queryStringParameters: { [name: string]: string } | null;
+    queryStringParameters: IQ;
   },
   {
     statusCode: HTTPStatusCode;
@@ -115,6 +118,7 @@ export const createApiGatewayHandler = <
   I,
   O,
   IH extends Record<string, string>,
+  IQ extends QueryStringParameters = QueryStringParameters,
 >({
   log,
   schema,
@@ -122,7 +126,7 @@ export const createApiGatewayHandler = <
   cors,
   deserialize = { body: true },
 }: {
-  logic: ApiGatewayHandlerLogic<I, O, IH>;
+  logic: ApiGatewayHandlerLogic<I, O, IH, IQ>;
   schema: EventSchema; // for event validation
   log:
     | LogMethods
@@ -136,7 +140,7 @@ export const createApiGatewayHandler = <
          * .why = sanitize noisey or sensitive info, out of the logs
          */
         input?: (
-          event: Parameters<ApiGatewayHandlerLogic<I, O, IH>>[0],
+          event: Parameters<ApiGatewayHandlerLogic<I, O, IH, IQ>>[0],
         ) => Record<string, any>;
 
         /**
@@ -144,7 +148,7 @@ export const createApiGatewayHandler = <
          * .why = sanitize noisey or sensitive info, out of the logs
          */
         output?: (
-          result: ReturnType<ApiGatewayHandlerLogic<I, O, IH>>,
+          result: ReturnType<ApiGatewayHandlerLogic<I, O, IH, IQ>>,
         ) => Record<string, any>;
       };
   cors?: CORSOptions; // for returning coors if desired; allows a subset of `httpCors` options
@@ -158,8 +162,8 @@ export const createApiGatewayHandler = <
     body: boolean;
   };
 }): middy.Middy<
-  Parameters<ApiGatewayHandlerLogic<I, O, IH>>[0],
-  ReturnType<ApiGatewayHandlerLogic<I, O, IH>>,
+  Parameters<ApiGatewayHandlerLogic<I, O, IH, IQ>>[0],
+  ReturnType<ApiGatewayHandlerLogic<I, O, IH, IQ>>,
   Context
 > => {
   // extract log methods and optional translators from the log parameter

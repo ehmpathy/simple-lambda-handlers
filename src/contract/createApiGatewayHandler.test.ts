@@ -41,6 +41,36 @@ describe('createApiGatewayHandler', () => {
       cors: { origins: '*', withCredentials: true },
     });
   });
+  it('accepts validated GET query parameters without a request body', async () => {
+    const handler = createApiGatewayHandler({
+      logic: async (event: { queryStringParameters: { term: string } }) => ({
+        statusCode: 200,
+        body: event.queryStringParameters.term,
+      }),
+      schema: Joi.object({
+        httpMethod: Joi.string().valid('GET').required(),
+        queryStringParameters: Joi.object({
+          term: Joi.string().required(),
+        }).required(),
+      }).unknown(true),
+      log: { debug: jest.fn(), error: jest.fn() },
+    });
+
+    const response = await invokeHandlerForTesting({
+      event: {
+        httpMethod: 'GET',
+        path: '/search',
+        headers: {},
+        body: null,
+        isBase64Encoded: false,
+        pathParameters: null,
+        queryStringParameters: { term: 'hello' },
+      },
+      handler,
+    });
+    expect(response).toMatchObject({ statusCode: 200, body: '"hello"' });
+  });
+
   describe('successful invocations', () => {
     it('should return result of handler', async () => {
       const result = await invokeHandlerForTesting({
